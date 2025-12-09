@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>3 en raya — Colores alternos</title>
+  <style>
+    :root{
+      --size: min(70vmin, 420px);
+      --gap: 8px;
+      --player1: #f05454; /* rojo suave */
+      --player2: #4ecdc4; /* turquesa */
+      --cell-bg: #f7f7f7;
+      --accent: #222;
+    }
+    *{box-sizing:border-box;font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial}
+    body{display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:linear-gradient(180deg,#ffffff,#f0f3f6)}
+    .container{width:var(--size);}
+    h1{font-size:1.25rem;margin:0 0 .5rem;color:var(--accent);text-align:center}
+    .board{width:100%;aspect-ratio:1/1;display:grid;grid-template-columns:repeat(3,1fr);gap:var(--gap);padding:var(--gap);background:transparent}
+    .cell{
+      background:var(--cell-bg);
+      border-radius:12px;
+      display:flex;align-items:center;justify-content:center;
+      font-size:2.4rem;color:#222;user-select:none;cursor:pointer;transition:transform .12s ease, box-shadow .12s ease;
+      box-shadow:0 4px 8px rgba(16,24,40,0.06);
+    }
+    .cell:active{transform:scale(.98)}
+    .cell[data-player="1"]{background:linear-gradient(180deg,var(--player1),color-mix(in srgb,var(--player1) 70%, white));color:white}
+    .cell[data-player="2"]{background:linear-gradient(180deg,var(--player2),color-mix(in srgb,var(--player2) 70%, white));color:white}
+    .cell.winner{outline:4px solid rgba(0,0,0,0.06);box-shadow:0 8px 18px rgba(0,0,0,.12)}
+    .controls{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:12px}
+    button{background:#111;color:white;border:0;padding:.6rem .9rem;border-radius:10px;cursor:pointer;font-size:0.95rem}
+    .status{margin-top:12px;text-align:center;color:var(--accent)}
+    .sub{font-size:0.9rem;color:#555;margin-top:6px;text-align:center}
+    .line{height:2px;width:100%;background:transparent;margin:10px 0}
+    .small{font-size:0.85rem;color:#666}
+    @media (max-width:420px){:root{--gap:6px} .cell{font-size:1.8rem}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>3 en raya — Colores alternos</h1>
+    <div class="board" role="grid" aria-label="Tablero de 3 en raya">
+      <!-- 9 celdas -->
+      <div class="cell" role="button" tabindex="0" data-index="0"></div>
+      <div class="cell" role="button" tabindex="0" data-index="1"></div>
+      <div class="cell" role="button" tabindex="0" data-index="2"></div>
+
+      <div class="cell" role="button" tabindex="0" data-index="3"></div>
+      <div class="cell" role="button" tabindex="0" data-index="4"></div>
+      <div class="cell" role="button" tabindex="0" data-index="5"></div>
+
+      <div class="cell" role="button" tabindex="0" data-index="6"></div>
+      <div class="cell" role="button" tabindex="0" data-index="7"></div>
+      <div class="cell" role="button" tabindex="0" data-index="8"></div>
+    </div>
+
+    <div class="controls">
+      <button id="resetBtn">Reiniciar</button>
+      <button id="undoBtn">Deshacer movimiento</button>
+    </div>
+
+    <div class="status" id="status">Turno: <strong id="turnText">Jugador 1</strong></div>
+    <div class="sub small">Jugador 1: <span style="color:var(--player1)">■</span> &nbsp; Jugador 2: <span style="color:var(--player2)">■</span></div>
+  </div>
+
+  <script>
+    const cells = Array.from(document.querySelectorAll('.cell'));
+    const status = document.getElementById('status');
+    const turnText = document.getElementById('turnText');
+    const resetBtn = document.getElementById('resetBtn');
+    const undoBtn = document.getElementById('undoBtn');
+
+    let board = Array(9).fill(null);
+    let currentPlayer = 1; // 1 or 2
+    let history = []; // para deshacer
+    let finished = false;
+
+    const winLines = [
+      [0,1,2],[3,4,5],[6,7,8],
+      [0,3,6],[1,4,7],[2,5,8],
+      [0,4,8],[2,4,6]
+    ];
+
+    function updateTurnText(){
+      turnText.textContent = finished ? '—' : (currentPlayer === 1 ? 'Jugador 1' : 'Jugador 2');
+    }
+
+    function checkWinner(){
+      for(const line of winLines){
+        const [a,b,c] = line;
+        if(board[a] && board[a] === board[b] && board[a] === board[c]){
+          return {winner: board[a], line};
+        }
+      }
+      if(board.every(Boolean)) return {winner: null, tie: true};
+      return null;
+    }
+
+    function markCell(i){
+      if(finished) return;
+      if(board[i]) return;
+      board[i] = currentPlayer;
+      history.push(i);
+      const el = cells[i];
+      el.dataset.player = String(currentPlayer);
+      el.textContent = '';
+
+      const result = checkWinner();
+      if(result){
+        finished = true;
+        if(result.winner){
+          status.innerHTML = `¡Victoria! <strong>Jugador ${result.winner}</strong>`;
+          // remarcar linea ganadora
+          result.line.forEach(idx => cells[idx].classList.add('winner'));
+        } else {
+          status.innerHTML = `<strong>Empate</strong>`;
+        }
+        updateTurnText();
+        return;
+      }
+
+      currentPlayer = currentPlayer === 1 ? 2 : 1;
+      updateTurnText();
+    }
+
+    cells.forEach((cell, idx) => {
+      cell.addEventListener('click', () => markCell(idx));
+      cell.addEventListener('keydown', (e) => {
+        if(e.key === 'Enter' || e.key === ' '){
+          e.preventDefault();
+          markCell(idx);
+        }
+      });
+    });
+
+    resetBtn.addEventListener('click', resetGame);
+    undoBtn.addEventListener('click', undoMove);
+
+    function resetGame(){
+      board.fill(null);
+      history = [];
+      finished = false;
+      currentPlayer = 1;
+      cells.forEach(c => { delete c.dataset.player; c.classList.remove('winner'); c.textContent = ''; });
+      status.textContent = 'Turno: ';
+      updateTurnText();
+    }
+
+    function undoMove(){
+      if(finished) return; // no deshacer si juego acabado
+      const last = history.pop();
+      if(last === undefined) return;
+      board[last] = null;
+      delete cells[last].dataset.player;
+      currentPlayer = currentPlayer === 1 ? 2 : 1; // volver al jugador previo
+      updateTurnText();
+    }
+
+    // inicialmente
+    updateTurnText();
+  </script>
+</body>
+</html>
